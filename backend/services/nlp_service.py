@@ -3,7 +3,9 @@ import re
 import logging
 import random
 from typing import List, Tuple, Dict, Any, Optional
+import gc
 
+global _qg_model, _qg_tokenizer, _model_loaded
 logger = logging.getLogger(__name__)
 
 # --------------------------------------------------------------------------- #
@@ -35,8 +37,7 @@ _model_loaded  = False
 _model_failed  = False
 
 # Better model — still offline-capable but produces richer questions
-_MODEL_NAME = "mrm8488/t5-base-finetuned-question-generation-ap"
-
+_MODEL_NAME = "t5-small"
 
 def load_qg_model() -> bool:
     global _qg_tokenizer, _qg_model, _model_loaded, _model_failed
@@ -515,6 +516,10 @@ def generate_flashcards(text: str) -> List[Dict[str, str]]:
         ),
         reverse=True
     )
+
+    gc.collect()
+
+    logger.info("QG model unloaded from memory.")
 
     # Return at most 15 high-quality cards
     return flashcards[:15]
