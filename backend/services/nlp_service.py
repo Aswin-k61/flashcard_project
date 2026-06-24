@@ -37,26 +37,19 @@ _model_loaded  = False
 _model_failed  = False
 
 # Better model — still offline-capable but produces richer questions
-_MODEL_NAME = "t5-small"
+
+from huggingface_hub import InferenceClient
+import os
+
+HF_TOKEN = os.getenv("HF_TOKEN")
+
+client = InferenceClient(
+    api_key=HF_TOKEN
+)
 
 def load_qg_model() -> bool:
-    global _qg_tokenizer, _qg_model, _model_loaded, _model_failed
-    if _model_loaded:
-        return True
-    if _model_failed:
-        return False
-    try:
-        from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
-        logger.info(f"Loading QG model {_MODEL_NAME} …")
-        _qg_tokenizer = AutoTokenizer.from_pretrained(_MODEL_NAME)
-        _qg_model     = AutoModelForSeq2SeqLM.from_pretrained(_MODEL_NAME)
-        _model_loaded = True
-        logger.info("QG model loaded.")
-        return True
-    except Exception as e:
-        logger.error(f"QG model load failed: {e}. Falling back to rule-based QG.")
-        _model_failed = True
-        return False
+    logger.info("Using Hugging Face Inference API")
+    return True
 
 
 # --------------------------------------------------------------------------- #
@@ -175,19 +168,28 @@ def extract_noun_phrases(text: str) -> List[str]:
 # --------------------------------------------------------------------------- #
 
 def generate_t5_question(answer: str, context: str) -> str:
-    if not _model_loaded:
-        return ""
     try:
-        # This model uses: "answer: {answer}  context: {context}"
-        input_text = f"answer: {answer}  context: {context}"
-        enc = _qg_tokenizer(input_text, return_tensors="pt",
-                            max_length=512, truncation=True)
-        out = _qg_model.generate(**enc, max_length=80, num_beams=4,
-                                  early_stopping=True, no_repeat_ngram_size=2)
-        q = _qg_tokenizer.decode(out[0], skip_special_tokens=True).strip()
-        return q
+        prompt = f"""
+Generate ONE educational question.
+
+Answer: {answer}
+
+Context:
+{context}
+
+Question:
+"""
+
+        result = client.text_generation(
+            prompt,
+            model="google/flan-t5-small",
+            max_new_tokens=50
+        )
+
+        return result.strip()
+
     except Exception as e:
-        logger.error(f"T5 generation error: {e}")
+        logger.error(f"HF API generation error: {e}")
         return ""
 
 
