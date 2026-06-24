@@ -441,7 +441,7 @@ def generate_flashcards(text: str) -> List[Dict[str, str]]:
                 # --- WH-question path ---
                 # 1. Try transformer
                 if model_available:
-                    question = ""
+                    question = generate_t5_question(cand, sentence)
 
                 # 2. Try rich rule-based question
                 if not question or len(question) < 10 or '?' not in question:
